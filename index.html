@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chai Adda – Table order demo</title>
+<style>
+:root{--bg:#f4f7f6;--card:#fff;--ink:#10221e;--mut:#48605a;--line:#d5e0dc;--pri:#0b6b5a;--acc:#ffc43d;--red:#a8271c;--sh:0 2px 8px rgba(16,34,30,.09);color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1917;--card:#182925;--ink:#f0f6f4;--mut:#b2c7c1;--line:#30483f;--red:#ff9086;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere;padding-bottom:calc(176px + env(safe-area-inset-bottom))}
+body.kit{padding-bottom:32px}
+header{background:var(--pri);color:#fff;padding:24px 16px}
+header div,main,.bar>div{max-width:720px;margin:auto}
+h1{font-size:28px;line-height:1.2;margin:0}
+h2{font-size:20px;margin:32px 0 16px}
+main{padding:0 16px}
+button,input{font:inherit}
+button{min-height:44px;min-width:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.55;cursor:default}
+.pri,button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.row{display:flex;gap:8px;align-items:center}
+.between{justify-content:space-between;gap:16px}
+.cats{position:sticky;top:0;z-index:2;background:var(--bg);padding:16px 0;overflow-x:auto;white-space:nowrap}
+.cats button{border-radius:24px;flex:none}
+.card{background:var(--card);border-radius:16px;box-shadow:var(--sh);padding:16px;margin:0 0 16px}
+.price,.mut{color:var(--mut)}
+.qty{flex:none}
+.qty b{min-width:24px;text-align:center}
+.note{display:block;width:100%;min-height:44px;margin:8px 0 24px;padding:8px 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:16px}
+.up{border:2px solid var(--acc)}
+.ok{border-left:8px solid var(--pri)}
+.warn{border-left:8px solid var(--acc)}
+.spin{display:inline-block;width:16px;height:16px;margin-right:8px;vertical-align:-2px;border:3px solid var(--acc);border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+.bar{position:fixed;z-index:3;bottom:0;left:0;right:0;background:var(--card);box-shadow:0 -4px 16px rgba(0,0,0,.14);padding:8px 16px calc(16px + env(safe-area-inset-bottom))}
+.bar button{width:100%;margin-top:8px}
+.bar .pri{min-height:56px;font-size:18px}
+.bar .link{border:0;background:none;margin:0}
+.tno{font-size:32px;font-weight:800}
+.danger{color:var(--red)}
+.center{text-align:center;padding:48px 16px;margin-top:32px}
+</style>
+</head>
+<body>
+<header><div><h1 id="title">Chai Adda</h1><span id="sub"></span></div></header>
+<main id="app"></main>
+<div id="bar"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+const MENU=[
+ ['c1','Chai','Doodh patti',90],['c2','Chai','Karak chai',80],['c3','Chai','Kashmiri chai',150],
+ ['s1','Snacks','Paratha roll',220],['s2','Snacks','Chicken samosa (2 pcs)',120],['s3','Snacks','Fries',180],
+ ['f1','Fast food','Zinger burger',390],['f2','Fast food','Chicken sandwich',320],['f3','Fast food','Anda shami burger',200],
+ ['d1','Cold drinks','Soft drink',100],['d2','Cold drinks','Mint margarita',190],['d3','Cold drinks','Mineral water',70]
+].map(([id,cat,name,price])=>({id,cat,name,price}));
+// Apni dukan ka unique, mushkil naam rakhein (sab phones par yehi file)
+const BASE='demo/chaiadda-hyd-7f3k9q2x';
+const orders=new Map();
+let sold=[], online=false, sending=false;
+const load=()=>({orders:[...orders.values()].sort((a,b)=>a.at-b.at),sold});
+const client=window.mqtt?mqtt.connect('wss://broker.emqx.io:8084/mqtt',{reconnectPeriod:3000}):null;
+function send(path,data,done){
+  client.publish(BASE+path,data===null?'':JSON.stringify(data),{qos:1,retain:true},done);
+}
+if(client){
+  client.on('connect',()=>{online=true;client.subscribe(BASE+'/#',{qos:1});refresh()});
+  client.on('close',()=>{online=false;refresh()});
+  client.on('message',(topic,buf)=>{
+    const path=topic.slice(BASE.length), text=buf.toString();
+    try{
+      if(path==='/sold')sold=text?JSON.parse(text):[];
+      else if(path.startsWith('/o/')){
+        const key=path.slice(3);
+        if(!text)orders.delete(key);
+        else{
+          const o=JSON.parse(text);
+          if(o.id===key&&/^[A-Z0-9]+$/.test(key)&&Array.isArray(o.items)&&['New','Accepted','Completed','Rejected'].includes(o.status))orders.set(key,o);
+        }
+      }
+    }catch(e){}
+    refresh();
+  });
+}
+// Note likhte waqt screen dobara na bane
+function refresh(){if(!document.activeElement?.dataset.note)render()}
+
+const qt=Number(new URLSearchParams(location.search).get('table'));
+const table=[1,2,3,4,5].includes(qt)?qt:null;
+const WA='923365245401';
+let cat='All', cart={}, mine=[], msg='', arm=null;
+
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const item=id=>MENU.find(m=>m.id===id);
+const rs=n=>'Rs '+n.toLocaleString('en-PK');
+const total=()=>Object.entries(cart).reduce((a,[id,l])=>a+item(id).price*l.qty,0);
+const btn=(act,id,label,cls='',off=false)=>`<button data-act="${act}" data-v="${id}" class="${cls}" ${off?'disabled':''}>${label}</button>`;
+const stepper=id=>cart[id]
+  ?`<div class="row between">${btn('dec',id,'−')}<b>${cart[id].qty}</b>${btn('add',id,'+')}</div>`
+  :btn('add',id,'Add karein');
+
+const spin='<span class="spin"></span>';
+function customer(s){
+  if(!table){
+    $('app').innerHTML='<div class="card center"><h2>QR scan karein</h2><p>Menu dekhne ke liye apni table par laga QR code scan karein.</p></div>';
+    $('bar').innerHTML='';return;
+  }
+  const count=Object.values(cart).reduce((a,l)=>a+l.qty,0);
+  let h='';
+  if(!online)h+=`<div class="card warn" role="status" style="margin-top:16px">${spin}Internet se connect ho raha hai...</div>`;
+  if(msg)h+=`<div class="card ${sending?'warn':'ok'}" role="status" style="margin-top:16px"><b>${sending?spin:''}${msg}</b></div>`;
+  const label={New:'Bheja gaya, intezar karein',Accepted:'Kitchen ne accept kar liya',Completed:'Order ready hai',Rejected:'Reject hua, waiter se baat karein'};
+  const my=s.orders.filter(o=>mine.includes(o.id));
+  if(my.length)h+=`<h2>Aap ke orders</h2>${my.map(o=>`<div class="card ${o.status==='Rejected'?'danger':'ok'}">#${o.id}: <b>${label[o.status]}</b></div>`).join('')}`;
+  h+=`<div class="row cats">${['All',...new Set(MENU.map(m=>m.cat))].map(c=>btn('cat',c,c,cat===c?'on':'')).join('')}</div>`;
+  h+=MENU.filter(m=>cat==='All'||m.cat===cat).map(m=>`<div class="card row between"><div><b>${m.name}</b><div class="price">${rs(m.price)}</div></div>${s.sold.includes(m.id)?'<span class="danger">Khatam</span>':stepper(m.id)}</div>`).join('');
+  if(count){
+    h+=`<h2 id="cart">Aap ka cart</h2><div class="card">`+Object.entries(cart).map(([id,l])=>
+      `<div class="row between"><div><b>${item(id).name}</b><div class="price">${rs(item(id).price*l.qty)}</div></div>${stepper(id)}</div>
+      <input class="note" data-note="${id}" maxlength="80" placeholder="Note: kam cheeni, no mayo..." aria-label="Note for ${item(id).name}" value="${esc(l.note)}">`).join('')+
+      `<div class="row between"><b>Total</b><b>${rs(total())}</b></div><div class="mut">Payment counter par karein.</div></div>`;
+    const ups=['s3','d1'].filter(id=>!cart[id]&&!s.sold.includes(id));
+    if(ups.length&&Object.keys(cart).some(id=>['Fast food','Snacks'].includes(item(id).cat)))
+      h+=`<div class="card up"><b>Saath mein ye bhi?</b>${ups.map(id=>`<div class="row between" style="margin-top:16px"><span>${item(id).name}, ${rs(item(id).price)}</span>${btn('upsell',id,'Add')}</div>`).join('')}</div>`;
+  }
+  $('app').innerHTML=h;
+  $('bar').innerHTML=`<div class="bar"><div>${count?btn('gocart','',`Cart: ${count} item, ${rs(total())} (dekhein)`,'link'):''}
+    ${btn('order','',sending?spin+'Bheja ja raha hai...':count?'Order bhejein':'Pehle item add karein','pri',!count||!online||sending)}
+    ${count?btn('wa','','WhatsApp par order karein'):''}</div></div>`;
+}
+function whatsapp(){
+  const lines=Object.entries(cart).map(([k,l])=>`${l.qty} x ${item(k).name}${l.note.trim()?' ('+l.note.trim()+')':''}`);
+  if(lines.length)window.open(`https://wa.me/${WA}?text=`+encodeURIComponent(`Table ${table} order:\n${lines.join('\n')}\nTotal: ${rs(total())}`),'_blank');
+}
+
+function kitchen(s){
+  const open=s.orders.filter(o=>o.status==='New'||o.status==='Accepted');
+  const done=s.orders.filter(o=>o.status==='Completed');
+  const extra=done.reduce((a,o)=>a+o.items.reduce((b,i)=>b+(i.up?i.price*i.qty:0),0),0);
+  let h=online?'':`<div class="card warn" style="margin-top:16px">${spin}Offline: naye orders abhi nahi aayenge.</div>`;
+  h+=`<h2>Live orders (${open.length})</h2>`;
+  h+=open.map(o=>`<div class="card ${o.status==='New'?'warn':'ok'}">
+    <div class="row between"><span class="tno">Table ${Number(o.table)}</span><span class="mut">#${o.id}<br>${esc(o.time)}</span></div>
+    ${o.items.map(i=>`<p><b>${Number(i.qty)} × ${esc(i.name)}</b>${i.note?`<br><span class="danger">Note: ${esc(i.note)}</span>`:''}</p>`).join('')}
+    <p>${rs(Number(o.total))}, ${o.status}</p>
+    <div class="row between">${o.status==='New'?btn('reject',o.id,arm===o.id?'Pakka reject?':'Reject','danger')+btn('accept',o.id,'Accept order','pri'):btn('complete',o.id,'Complete karein','pri')}</div></div>`).join('')||'<div class="card mut">Abhi koi order nahi. Naya order yahan khud aayega.</div>';
+  h+=`<h2>Aaj ke numbers</h2><div class="card">Total orders: <b>${s.orders.length}</b><br>Completed sale: <b>${rs(done.reduce((a,o)=>a+o.total,0))}</b><br>Upsell extra sale: <b>${rs(extra)}</b></div>`;
+  h+=`<h2>Sold-out control</h2><div class="card">${MENU.map(m=>`<div class="row between" style="margin:8px 0"><span>${m.name}</span>${btn('sold',m.id,s.sold.includes(m.id)?'Khatam':'Available',s.sold.includes(m.id)?'danger':'')}</div>`).join('')}</div>`;
+  h+=btn('reset','',arm==='reset'?'Pakka? Sab orders mit jayenge':'Demo reset karein','danger');
+  $('app').innerHTML=h;
+  $('bar').innerHTML='';
+}
+
+function render(){
+  const s=load(), k=location.hash==='#kitchen';
+  s.sold.forEach(id=>{if(cart[id]){delete cart[id];msg=item(id).name+' khatam ho gaya, cart se hata diya.'}});
+  document.body.className=k?'kit':'';
+  $('title').textContent=k?'Kitchen screen':'Chai Adda';
+  $('sub').textContent=k?'Chai Adda':table?`Table ${table}`:'Hyderabad';
+  k?kitchen(s):customer(s);
+}
+
+function placeOrder(){
+  if(!table||!online||sending||!Object.keys(cart).length)return;
+  const id=Math.random().toString(36).slice(2,7).toUpperCase(), t=table;
+  const order={id,table:t,status:'New',total:total(),at:Date.now(),
+    time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),
+    items:Object.entries(cart).map(([k,l])=>({name:item(k).name,price:item(k).price,qty:l.qty,note:l.note.trim(),up:!!l.up}))};
+  sending=true;msg='Order bheja ja raha hai...';
+  send('/o/'+id,order,err=>{
+    sending=false;
+    if(err)msg='Order nahi gaya. Dobara bhejein ya waiter ko bulayein.';
+    else{orders.set(id,order);mine.push(id);cart={};msg=`Order #${id} Table ${t} ke liye bhej diya gaya.`;}
+    render();
+  });
+  scrollTo(0,0);
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act,v=b.dataset.v,s=load();
+  const o=s.orders.find(x=>x.id===v);
+  const wasArmed=arm;arm=null;
+  if(a==='gocart'){$('cart').scrollIntoView({behavior:'smooth'});return}
+  if(a==='wa'){whatsapp();return}
+  if(a==='cat')cat=v;
+  if(a==='add'||a==='upsell'){
+    msg='';
+    if(!s.sold.includes(v)){cart[v]=cart[v]||{qty:0,note:'',up:a==='upsell'};cart[v].qty=Math.min(cart[v].qty+1,20)}
+  }
+  if(a==='dec'&&cart[v]&&--cart[v].qty<1)delete cart[v];
+  if(a==='order'){
+    if(Object.keys(cart).some(k=>s.sold.includes(k))){render();return}
+    placeOrder();
+  }
+  if(o&&online){
+    let status=null;
+    if(a==='accept'&&o.status==='New')status='Accepted';
+    if(a==='complete'&&o.status==='Accepted')status='Completed';
+    if(a==='reject'&&o.status==='New'){if(wasArmed===o.id)status='Rejected';else arm=o.id}
+    if(status){const next={...o,status};orders.set(o.id,next);send('/o/'+o.id,next)}
+  }
+  if(a==='sold'&&online){sold=sold.includes(v)?sold.filter(x=>x!==v):[...sold,v];send('/sold',sold)}
+  if(a==='reset'&&online){
+    if(wasArmed==='reset'){orders.forEach((_,k)=>send('/o/'+k,null));send('/sold',null);orders.clear();sold=[];cart={};mine=[];msg=''}else arm='reset';
+  }
+  render();
+});
+document.addEventListener('input',e=>{
+  const id=e.target.dataset.note;
+  if(id&&cart[id])cart[id].note=e.target.value;
+});
+addEventListener('hashchange',render);
+render();
+</script>
+</body>
+</html>

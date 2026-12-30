@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chai Adda – Table order demo</title>
 <style>
@@ -16,6 +18,7 @@ h1{font-size:28px;line-height:1.2;margin:0}
 h2{font-size:20px;margin:32px 0 16px}
 main{padding:0 16px}
 button,input{font:inherit}
+.field{display:block;width:100%;min-height:48px;margin:8px 0 16px;padding:8px 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
 button{min-height:44px;min-width:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 button:disabled{opacity:.55;cursor:default}
@@ -48,49 +51,17 @@ button:disabled{opacity:.55;cursor:default}
 <main id="app"></main>
 <div id="bar"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <script>
-const MENU=[
- ['c1','Chai','Doodh patti',90],['c2','Chai','Karak chai',80],['c3','Chai','Kashmiri chai',150],
- ['s1','Snacks','Paratha roll',220],['s2','Snacks','Chicken samosa (2 pcs)',120],['s3','Snacks','Fries',180],
- ['f1','Fast food','Zinger burger',390],['f2','Fast food','Chicken sandwich',320],['f3','Fast food','Anda shami burger',200],
- ['d1','Cold drinks','Soft drink',100],['d2','Cold drinks','Mint margarita',190],['d3','Cold drinks','Mineral water',70]
-].map(([id,cat,name,price])=>({id,cat,name,price}));
-// Apni dukan ka unique, mushkil naam rakhein (sab phones par yehi file)
-const BASE='demo/chaiadda-hyd-7f3k9q2x';
-const orders=new Map();
-let sold=[], online=false, sending=false;
-const load=()=>({orders:[...orders.values()].sort((a,b)=>a.at-b.at),sold});
-const client=window.mqtt?mqtt.connect('wss://broker.emqx.io:8084/mqtt',{reconnectPeriod:3000}):null;
-function send(path,data,done){
-  client.publish(BASE+path,data===null?'':JSON.stringify(data),{qos:1,retain:true},done);
-}
-if(client){
-  client.on('connect',()=>{online=true;client.subscribe(BASE+'/#',{qos:1});refresh()});
-  client.on('close',()=>{online=false;refresh()});
-  client.on('message',(topic,buf)=>{
-    const path=topic.slice(BASE.length), text=buf.toString();
-    try{
-      if(path==='/sold')sold=text?JSON.parse(text):[];
-      else if(path.startsWith('/o/')){
-        const key=path.slice(3);
-        if(!text)orders.delete(key);
-        else{
-          const o=JSON.parse(text);
-          if(o.id===key&&/^[A-Z0-9]+$/.test(key)&&Array.isArray(o.items)&&['New','Accepted','Completed','Rejected'].includes(o.status))orders.set(key,o);
-        }
-      }
-    }catch(e){}
-    refresh();
-  });
-}
-// Note likhte waqt screen dobara na bane
-function refresh(){if(!document.activeElement?.dataset.note)render()}
-
-const qt=Number(new URLSearchParams(location.search).get('table'));
-const table=[1,2,3,4,5].includes(qt)?qt:null;
+const SUPABASE_URL='https://xvateitnedxstnsuxwsv.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_g4_I2kJrpIBGpFTHp5umMQ_1QoEPuKt'; // service_role key KABHI nahi
+const isK=location.hash==='#kitchen';
+const params=new URLSearchParams(location.search);
+const qt=Number(params.get('table')), code=params.get('k')||'';
+const table=[1,2,3,4,5].includes(qt)&&code?qt:null;
 const WA='923365245401';
-let cat='All', cart={}, mine=[], msg='', arm=null;
+let db=null, MENU=[], orders=[], staff=false, online=false, sending=false;
+let cat='All', cart={}, msg='', arm=null, loginErr='';
 
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -113,7 +84,7 @@ function customer(s){
   if(!online)h+=`<div class="card warn" role="status" style="margin-top:16px">${spin}Internet se connect ho raha hai...</div>`;
   if(msg)h+=`<div class="card ${sending?'warn':'ok'}" role="status" style="margin-top:16px"><b>${sending?spin:''}${msg}</b></div>`;
   const label={New:'Bheja gaya, intezar karein',Accepted:'Kitchen ne accept kar liya',Completed:'Order ready hai',Rejected:'Reject hua, waiter se baat karein'};
-  const my=s.orders.filter(o=>mine.includes(o.id));
+  const my=s.orders;
   if(my.length)h+=`<h2>Aap ke orders</h2>${my.map(o=>`<div class="card ${o.status==='Rejected'?'danger':'ok'}">#${o.id}: <b>${label[o.status]}</b></div>`).join('')}`;
   h+=`<div class="row cats">${['All',...new Set(MENU.map(m=>m.cat))].map(c=>btn('cat',c,c,cat===c?'on':'')).join('')}</div>`;
   h+=MENU.filter(m=>cat==='All'||m.cat===cat).map(m=>`<div class="card row between"><div><b>${m.name}</b><div class="price">${rs(m.price)}</div></div>${s.sold.includes(m.id)?'<span class="danger">Khatam</span>':stepper(m.id)}</div>`).join('');
@@ -143,78 +114,128 @@ function kitchen(s){
   let h=online?'':`<div class="card warn" style="margin-top:16px">${spin}Offline: naye orders abhi nahi aayenge.</div>`;
   h+=`<h2>Live orders (${open.length})</h2>`;
   h+=open.map(o=>`<div class="card ${o.status==='New'?'warn':'ok'}">
-    <div class="row between"><span class="tno">Table ${Number(o.table)}</span><span class="mut">#${o.id}<br>${esc(o.time)}</span></div>
+    <div class="row between"><span class="tno">Table ${Number(o.table_no)}</span><span class="mut">#${o.id}<br>${hhmm(o.created_at)}</span></div>
     ${o.items.map(i=>`<p><b>${Number(i.qty)} × ${esc(i.name)}</b>${i.note?`<br><span class="danger">Note: ${esc(i.note)}</span>`:''}</p>`).join('')}
     <p>${rs(Number(o.total))}, ${o.status}</p>
-    <div class="row between">${o.status==='New'?btn('reject',o.id,arm===o.id?'Pakka reject?':'Reject','danger')+btn('accept',o.id,'Accept order','pri'):btn('complete',o.id,'Complete karein','pri')}</div></div>`).join('')||'<div class="card mut">Abhi koi order nahi. Naya order yahan khud aayega.</div>';
+    <div class="row between">${o.status==='New'?btn('reject',o.id,arm===String(o.id)?'Pakka reject?':'Reject','danger')+btn('accept',o.id,'Accept order','pri'):btn('complete',o.id,'Complete karein','pri')}</div></div>`).join('')||'<div class="card mut">Abhi koi order nahi. Naya order yahan khud aayega.</div>';
   h+=`<h2>Aaj ke numbers</h2><div class="card">Total orders: <b>${s.orders.length}</b><br>Completed sale: <b>${rs(done.reduce((a,o)=>a+o.total,0))}</b><br>Upsell extra sale: <b>${rs(extra)}</b></div>`;
   h+=`<h2>Sold-out control</h2><div class="card">${MENU.map(m=>`<div class="row between" style="margin:8px 0"><span>${m.name}</span>${btn('sold',m.id,s.sold.includes(m.id)?'Khatam':'Available',s.sold.includes(m.id)?'danger':'')}</div>`).join('')}</div>`;
-  h+=btn('reset','',arm==='reset'?'Pakka? Sab orders mit jayenge':'Demo reset karein','danger');
+  h+=btn('logout','','Logout')+' '+btn('reset','',arm==='reset'?'Pakka? Sab orders mit jayenge':'Demo reset karein','danger');
   $('app').innerHTML=h;
   $('bar').innerHTML='';
 }
 
+const hhmm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+function login(){
+  $('app').innerHTML=`<div class="card" style="margin-top:32px"><h2>Staff login</h2>${loginErr?`<p class="danger" role="alert">${loginErr}</p>`:''}
+  <label>Email<input class="field" id="em" type="email" autocomplete="username"></label>
+  <label>Password<input class="field" id="pw" type="password" autocomplete="current-password"></label>
+  ${btn('login','','Login','pri')}</div>`;
+  $('bar').innerHTML='';
+}
+
 function render(){
-  const s=load(), k=location.hash==='#kitchen';
-  s.sold.forEach(id=>{if(cart[id]){delete cart[id];msg=item(id).name+' khatam ho gaya, cart se hata diya.'}});
-  document.body.className=k?'kit':'';
-  $('title').textContent=k?'Kitchen screen':'Chai Adda';
-  $('sub').textContent=k?'Chai Adda':table?`Table ${table}`:'Hyderabad';
-  k?kitchen(s):customer(s);
+  const sold=MENU.filter(m=>m.sold).map(m=>m.id);
+  sold.forEach(id=>{if(cart[id]){delete cart[id];msg=item(id).name+' khatam ho gaya, cart se hata diya.'}});
+  document.body.className=isK?'kit':'';
+  $('title').textContent=isK?'Kitchen screen':'Chai Adda';
+  $('sub').textContent=isK?'Chai Adda':table?`Table ${table}`:'Hyderabad';
+  if(isK&&!staff)return login();
+  (isK?kitchen:customer)({orders,sold});
+}
+function refresh(){if(!document.activeElement?.matches('input'))render()}
+
+async function pull(){
+  if(!db||(isK&&!staff))return;
+  const since=new Date(Date.now()-86400000).toISOString();
+  const [m,o]=await Promise.all([
+    db.from('menu').select('*').order('id'),
+    db.from('orders').select('*').gte('created_at',since).order('created_at',{ascending:false}).limit(200)]);
+  online=!m.error&&!o.error;
+  if(online){
+    const rank=['Chai','Snacks','Fast food','Cold drinks'];
+    MENU=m.data.sort((a,b)=>rank.indexOf(a.cat)-rank.indexOf(b.cat));
+    Object.keys(cart).forEach(id=>{if(!item(id))delete cart[id]});
+    orders=o.data.reverse();
+  }
+  refresh();
+}
+let timer;
+const soon=()=>{clearTimeout(timer);timer=setTimeout(pull,400)};
+function listen(){
+  db.removeAllChannels();
+  db.channel('live').on('postgres_changes',{event:'*',schema:'public',table:'orders'},soon)
+    .on('postgres_changes',{event:'*',schema:'public',table:'menu'},soon).subscribe();
+}
+async function start(){
+  render();
+  if(!window.supabase||!SUPABASE_URL.startsWith('https://')){$('app').innerHTML='<div class="card center">Setup baqi hai: Supabase URL aur key dalein.</div>';return}
+  if(!isK&&!table)return;
+  db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{storageKey:isK?'chai-staff':'chai-customer'}});
+  const {data:{session}}=await db.auth.getSession();
+  if(isK){if(session)staff=(await db.rpc('is_staff')).data===true}
+  else if(!session){const {error}=await db.auth.signInAnonymously();if(error){msg='Connect nahi hua. Thori der baad refresh karein.';render();return}}
+  if(!isK||staff){await pull();listen();setInterval(pull,20000)}
+  render();
 }
 
-function placeOrder(){
+async function call(fn,args){
+  const {data,error}=await db.rpc(fn,args);
+  if(error)throw new Error(error.code==='P0001'?error.message:'Kaam nahi hua, dobara koshish karein.');
+  return data;
+}
+async function placeOrder(){
   if(!table||!online||sending||!Object.keys(cart).length)return;
-  const id=Math.random().toString(36).slice(2,7).toUpperCase(), t=table;
-  const order={id,table:t,status:'New',total:total(),at:Date.now(),
-    time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),
-    items:Object.entries(cart).map(([k,l])=>({name:item(k).name,price:item(k).price,qty:l.qty,note:l.note.trim(),up:!!l.up}))};
-  sending=true;msg='Order bheja ja raha hai...';
-  send('/o/'+id,order,err=>{
-    sending=false;
-    if(err)msg='Order nahi gaya. Dobara bhejein ya waiter ko bulayein.';
-    else{orders.set(id,order);mine.push(id);cart={};msg=`Order #${id} Table ${t} ke liye bhej diya gaya.`;}
-    render();
-  });
-  scrollTo(0,0);
+  sending=true;msg='Order bheja ja raha hai...';render();scrollTo(0,0);
+  try{
+    const id=await call('place_order',{p_table:table,p_code:code,p_items:Object.entries(cart).map(([k,l])=>({id:k,qty:l.qty,note:l.note,up:!!l.up}))});
+    cart={};msg=`Order #${Number(id)} bhej diya. Staff confirm karega.`;
+  }catch(e){msg=esc(e.message)}
+  sending=false;await pull();render();
 }
 
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
-  const a=b.dataset.act,v=b.dataset.v,s=load();
-  const o=s.orders.find(x=>x.id===v);
+  const a=b.dataset.act,v=b.dataset.v;
   const wasArmed=arm;arm=null;
   if(a==='gocart'){$('cart').scrollIntoView({behavior:'smooth'});return}
   if(a==='wa'){whatsapp();return}
+  if(a==='login'){
+    const email=$('em').value.trim(),password=$('pw').value;
+    b.disabled=true;
+    const {error}=await db.auth.signInWithPassword({email,password});
+    staff=!error&&(await db.rpc('is_staff')).data===true;
+    if(staff)location.reload();
+    else{await db.auth.signOut();loginErr='Login nahi hua.';render()}
+    return;
+  }
+  if(a==='logout'){await db.auth.signOut();location.reload();return}
   if(a==='cat')cat=v;
   if(a==='add'||a==='upsell'){
     msg='';
-    if(!s.sold.includes(v)){cart[v]=cart[v]||{qty:0,note:'',up:a==='upsell'};cart[v].qty=Math.min(cart[v].qty+1,20)}
+    if(item(v)&&!item(v).sold){cart[v]=cart[v]||{qty:0,note:'',up:a==='upsell'};cart[v].qty=Math.min(cart[v].qty+1,20)}
   }
   if(a==='dec'&&cart[v]&&--cart[v].qty<1)delete cart[v];
-  if(a==='order'){
-    if(Object.keys(cart).some(k=>s.sold.includes(k))){render();return}
-    placeOrder();
-  }
-  if(o&&online){
-    let status=null;
-    if(a==='accept'&&o.status==='New')status='Accepted';
-    if(a==='complete'&&o.status==='Accepted')status='Completed';
-    if(a==='reject'&&o.status==='New'){if(wasArmed===o.id)status='Rejected';else arm=o.id}
-    if(status){const next={...o,status};orders.set(o.id,next);send('/o/'+o.id,next)}
-  }
-  if(a==='sold'&&online){sold=sold.includes(v)?sold.filter(x=>x!==v):[...sold,v];send('/sold',sold)}
-  if(a==='reset'&&online){
-    if(wasArmed==='reset'){orders.forEach((_,k)=>send('/o/'+k,null));send('/sold',null);orders.clear();sold=[];cart={};mine=[];msg=''}else arm='reset';
-  }
+  if(a==='order')return placeOrder();
+  try{
+    const st={accept:'Accepted',complete:'Completed',reject:'Rejected'}[a];
+    if(st){
+      if(a==='reject'&&wasArmed!==v)arm=v;
+      else{b.disabled=true;await call('set_status',{p_id:Number(v),p_status:st});await pull()}
+    }
+    if(a==='sold'){await call('set_sold',{p_id:v,p_sold:!item(v).sold});await pull()}
+    if(a==='reset'){
+      if(wasArmed==='reset'){await call('reset_demo');await pull()}else arm='reset';
+    }
+  }catch(err){alert(err.message)}
   render();
 });
 document.addEventListener('input',e=>{
   const id=e.target.dataset.note;
   if(id&&cart[id])cart[id].note=e.target.value;
 });
-addEventListener('hashchange',render);
-render();
+addEventListener('hashchange',()=>location.reload());
+start();
 </script>
 </body>
 </html>

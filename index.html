@@ -85,7 +85,7 @@ header{padding:8px 12px 0}
 #q{display:block;width:100%;min-height:38px;margin-top:8px;padding:var(--s1) var(--s3);border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:16px}
 body.kit .strip,body.kit #q,body.kit #carticon,body.noqr .strip,body.noqr #q,body.noqr #carticon,body.noqr #sub{display:none}
 .cats button{display:inline-flex;align-items:center;gap:6px}
-.dish{gap:10px;padding:8px}
+.dish{gap:14px;padding:16px}
 .pic{position:relative;width:80px;height:88px;overflow:hidden}
 .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .badge{position:absolute;left:4px;top:4px;background:var(--card);color:var(--price);border-radius:999px;padding:0 8px;font-size:11px;font-weight:600}
@@ -128,7 +128,6 @@ button:active{transform:scale(.96)}
 <div class="head"><span class="logo" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 11h1a3 3 0 0 1 0 6h-1.500M8 3v3M12 3v3"/></svg></span>
 <div class="brand"><h1 id="title">Chai Adda</h1><small>Cafe Hyderabad</small></div><span id="sub"></span>
 <button id="carticon" data-act="gocart" aria-label="Cart"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.500 11h10l2.500-8H6M9 20h.010M17 20h.010"/></svg><span id="count"></span></button></div>
-<div class="strip"><span>Scan · Order · Relax</span><span><i></i>Open Daily</span></div>
 <input id="q" type="search" placeholder="Search menu" aria-label="Menu search">
 </div></header>
 <main id="app"></main>
@@ -181,7 +180,6 @@ function customer(s){
   if(msg)h+=`<div class="card ${sending?'warn':'ok'}" role="status" style="margin-top:16px"><b>${sending?spin:''}${msg}</b></div>`;
   const label={New:'Order sent, please wait',Accepted:'Kitchen accepted your order',Completed:'Your order is ready',Rejected:'Order rejected, please talk to the waiter'};
   const my=s.orders;
-  if(my.length)h+=`<h2>Your orders</h2>${my.map(o=>`<div class="card ${o.status==='Rejected'?'danger':'ok'}">#${o.id}: <b>${label[o.status]}</b></div>`).join('')}`;
   h+=`<div class="row cats">${['All',...new Set(MENU.map(m=>m.cat))].map(c=>btn('cat',c,svg(ICON[c]||ICON.All)+c,cat===c?'on':'')).join('')}</div>`;
   const q=$('q').value.trim().toLowerCase();
   const list=MENU.filter(m=>(cat==='All'||m.cat===cat)&&m.name.toLowerCase().includes(q));
@@ -208,7 +206,7 @@ function customer(s){
   $('bar').innerHTML=`<div class="bar ${slide?'in':''}"><div><div class="sum">
     ${count?btn('gocart','',`${count} item<b>${rs(total())}</b>`,'link'):''}
     ${btn('order','',sending?spin+'Sending...':count?'Order':'Add an item first','pri',!count||!online||sending)}
-    ${count?btn('wa','','WhatsApp','wa'):''}</div></div></div>`;
+    </div></div></div>`;
 }
 function whatsapp(){
   const lines=Object.entries(cart).map(([k,l])=>`${l.qty} x ${item(k).name}${l.note.trim()?' ('+l.note.trim()+')':''}`);

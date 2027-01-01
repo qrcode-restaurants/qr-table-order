@@ -112,13 +112,16 @@ button:active{transform:scale(.96)}
 .bar .sum{align-items:center}
 .bar .pri,.bar .wa{min-height:52px;display:flex;align-items:center;justify-content:center}
 .bar .sum{display:flex;gap:10px;align-items:center}.bar .sum .pri{flex:1}.bar .sum .wa{flex:none;width:auto}.bar button{margin-top:0}.bar .sum .pri,.bar .sum .wa{flex:1;display:flex;align-items:center;justify-content:center;font-size:16px;height:58px;min-height:58px;padding:16px 22px}.cats{position:sticky}
-.cats button{padding:18px 32px;position:relative;z-index:1;background:transparent;border-color:transparent}
+.cats{padding:6px 10px}
+.cats button{padding:8px 14px;min-height:38px;font-size:14px;position:relative;z-index:1;background:transparent;border-color:transparent}
+.cats button svg{width:16px;height:16px}
 .cats button.on{background:transparent;color:var(--on)}
-.cats .hl{position:absolute;top:50%;transform:translateY(-50%);height:58px;background:var(--pri);border-radius:999px;transition:left .35s cubic-bezier(.34,1.4,.64,1),width .35s cubic-bezier(.34,1.4,.64,1);z-index:0}
+.cats .hl{position:absolute;top:50%;transform:translateY(-50%);height:38px;background:var(--pri);border-radius:999px;z-index:0;pointer-events:none}
+.bar .sum .pri,.bar .sum .wa{white-space:nowrap;padding:14px 16px}
 .add,.step button{width:54px;height:54px;min-width:54px;min-height:54px;padding:14px}
 .step{gap:6px;padding:4px}
 #carticon{width:52px;height:52px;min-width:52px;min-height:52px;padding:12px}
-.cats{display:flex;align-items:center;gap:8px}.cats button{display:inline-flex;align-items:center;justify-content:center;line-height:1}</style>
+.cats{display:flex;align-items:center;gap:6px}.cats button{display:inline-flex;align-items:center;justify-content:center;line-height:1}</style>
 </head>
 <body>
 <header><div>
@@ -348,9 +351,34 @@ document.addEventListener('touchstart',()=>{},{passive:true});
 start();
 </script>
 <script>
-function moveHL(){const c=document.querySelector('.cats');if(!c)return;let h=c.querySelector('.hl');if(!h){h=document.createElement('span');h.className='hl';c.prepend(h)}const b=c.querySelector('button.on');if(b){h.style.left=b.offsetLeft+'px';h.style.width=b.offsetWidth+'px'}}
+let lastHL=null,hlTarget='';
+function moveHL(){
+ const c=document.querySelector('.cats');if(!c)return;
+ const b=c.querySelector('button.on');if(!b)return;
+ let h=c.querySelector('.hl');
+ if(!h){h=document.createElement('span');h.className='hl';c.prepend(h)}
+ const target={left:b.offsetLeft,width:b.offsetWidth};
+ const key=target.left+'x'+target.width;
+ if(key===hlTarget&&h.style.left)return;
+ hlTarget=key;
+ const from=lastHL||target;
+ h.style.left=from.left+'px';h.style.width=from.width+'px';
+ if(from.left!==target.left||from.width!==target.width){
+  const spanLeft=Math.min(from.left,target.left);
+  const spanWidth=Math.max(from.left+from.width,target.left+target.width)-spanLeft;
+  const anim=h.animate([
+   {left:from.left+'px',width:from.width+'px'},
+   {left:spanLeft+'px',width:spanWidth+'px',offset:.45},
+   {left:target.left+'px',width:target.width+'px'}
+  ],{duration:480,easing:'cubic-bezier(.34,1.25,.64,1)'});
+  anim.onfinish=()=>{h.style.left=target.left+'px';h.style.width=target.width+'px'};
+ }else{
+  h.style.left=target.left+'px';h.style.width=target.width+'px';
+ }
+ lastHL=target;
+}
 new MutationObserver(()=>requestAnimationFrame(moveHL)).observe(document.body,{childList:true,subtree:true});
-addEventListener('resize',moveHL);
+addEventListener('resize',()=>{hlTarget='';lastHL=null;moveHL()});
 </script><script>
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act="add"],[data-act="upsell"]'); if(!b||b.disabled) return;

@@ -322,7 +322,7 @@ async function call(fn,args){
 }
 async function placeOrder(){
   if(!table||!online||sending||!Object.keys(cart).length)return;
-  sending=true;msg='Order bheja ja raha hai...';render();scrollTo(0,0);
+  sending=true;document.documentElement.classList.add('busy');msg='Order bheja ja raha hai...';render();
   try{
     const id=await call('place_order',{p_table:table,p_code:code,p_items:Object.entries(cart).map(([k,l])=>({id:k,qty:l.qty,note:l.note,up:!!l.up}))});
     cart={};msg=`Order #${Number(id)} bhej diya. Staff confirm `;
@@ -330,7 +330,7 @@ async function placeOrder(){
     for(let i=0;i<16;i++){const d=document.createElement('span');d.style.cssText=`position:fixed;left:50%;top:46%;width:9px;height:9px;border-radius:${i%2?'50%':'2px'};background:${['#E65100','#2E7D32','#F9A825','#6D4C41'][i%4]};z-index:6;pointer-events:none`;$('toast').appendChild(d);const a=i/16*Math.PI*2,dist=90+Math.random()*70;d.animate([{transform:'translate(0,0) rotate(0)',opacity:1},{transform:`translate(${Math.cos(a)*dist}px,${Math.sin(a)*dist+50}px) rotate(${Math.random()*360}deg)`,opacity:0}],{duration:950,easing:'cubic-bezier(.2,.8,.4,1)'}).onfinish=()=>d.remove()}
     setTimeout(()=>$('toast').innerHTML='',1800);
   }catch(e){msg=esc(e.message)}
-  sending=false;await pull();render();
+  sending=false;await pull();render();setTimeout(()=>document.documentElement.classList.remove('busy'),600);
 }
 
 document.addEventListener('click',async e=>{
@@ -514,5 +514,6 @@ main{padding:0 14px}
 .bar .sum .pri{height:50px;min-height:50px;padding:12px 18px;border-radius:14px}
 body{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 </style>
+<style>html.busy .dish,html.busy .pic img,html.busy .badge{animation:none!important}</style>
 </body>
 </html>

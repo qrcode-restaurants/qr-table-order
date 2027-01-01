@@ -480,5 +480,39 @@ document.addEventListener('touchmove',e=>{
 },{passive:true});
 document.addEventListener('touchend',()=>{document.querySelectorAll('.dish').forEach(c=>{c.style.transform='';c.classList.remove('tilting')})});
 </script>
+
+<style>
+/* compact cards like Gemini design + stepper/cart fixes */
+:root{--bg:#FAF8F3}
+header{padding:10px 14px 4px}
+main{padding:0 14px}
+.logo{width:40px;height:40px}
+.brand h1{font-size:20px}
+.brand small{font-size:12px}
+#sub{padding:5px 11px;font-size:12px}
+#carticon{width:44px;height:44px;min-width:44px;min-height:44px;padding:10px;overflow:visible;margin-right:4px}
+#count{top:-2px;right:-2px;min-width:18px;line-height:18px;font-size:11px;z-index:2}
+#q{min-height:44px;margin-top:10px;padding:10px 16px;font-size:14px;border-radius:14px}
+.cats{padding:8px 10px;gap:6px}
+.cats button{padding:7px 13px;min-height:36px;font-size:13px}
+.cats .hl{height:36px}
+.dish{gap:12px;padding:12px;margin-bottom:10px;border-radius:18px;align-items:stretch}
+.pic{width:92px;height:98px;border-radius:12px;flex:none}
+.info{min-height:98px}
+.name{font-size:16px;line-height:1.25;margin:0}
+.desc{font-size:13px;line-height:1.35;margin:2px 0 0}
+.meta{font-size:12px;margin:5px 0 0}
+.info .price{font-size:16px}
+.add{width:40px;height:40px;min-width:40px;min-height:40px;padding:8px;border-radius:12px;font-size:20px}
+.step{gap:2px;padding:3px;border-radius:12px}
+.step button{width:34px;height:34px;min-width:34px;min-height:34px;padding:6px;font-size:17px;border-radius:9px}
+.step b{min-width:20px;font-size:15px}
+.bar{padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
+.bar .sum{gap:14px}
+.bar .link{padding-left:2px;flex:none}
+.bar .link b{font-size:17px;white-space:nowrap}
+.bar .sum .pri{height:50px;min-height:50px;padding:12px 18px;border-radius:14px}
+body{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+</style>
 </body>
 </html>

@@ -121,7 +121,36 @@ button:active{transform:scale(.96)}
 .add,.step button{width:54px;height:54px;min-width:54px;min-height:54px;padding:14px}
 .step{gap:6px;padding:4px}
 #carticon{width:52px;height:52px;min-width:52px;min-height:52px;padding:12px}
-.cats{display:flex;align-items:center;gap:6px}.cats button{display:inline-flex;align-items:center;justify-content:center;line-height:1}</style>
+.cats{display:flex;align-items:center;gap:6px}.cats button{display:inline-flex;align-items:center;justify-content:center;line-height:1}
+/* element animations (Ripplix/Codrops inspired) */
+.logo{animation:popIn .5s cubic-bezier(.34,1.56,.64,1) both}
+#q{transition:box-shadow .25s ease,transform .25s ease,border-color .25s ease}
+#q:focus{outline:none;border-color:var(--pri);box-shadow:0 8px 24px rgba(230,81,0,.18);transform:scale(1.01)}
+.dish:nth-of-type(2){animation-delay:.04s}.dish:nth-of-type(3){animation-delay:.08s}.dish:nth-of-type(4){animation-delay:.12s}.dish:nth-of-type(5){animation-delay:.16s}.dish:nth-of-type(6){animation-delay:.2s}.dish:nth-of-type(7){animation-delay:.24s}.dish:nth-of-type(8){animation-delay:.28s}
+.pic img{animation:imgIn .5s ease both}
+.badge{animation:popIn .4s .25s cubic-bezier(.34,1.56,.64,1) both}
+.add{position:relative;transition:transform .18s cubic-bezier(.34,1.56,.64,1),box-shadow .18s ease}
+.add:active{transform:scale(.88)}
+.add::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid var(--pri);opacity:0;pointer-events:none}
+.add:active::after{animation:ring .45s ease-out}
+.step b{display:inline-block;min-width:22px;text-align:center;animation:qtyPop .3s cubic-bezier(.34,1.56,.64,1)}
+.step button:active{transform:scale(.88)}
+.cats button.on svg{animation:iconBounce .45s cubic-bezier(.34,1.56,.64,1)}
+#count.pop{animation:qtyPop .4s cubic-bezier(.34,1.8,.64,1)}
+.bar .pri{position:relative;overflow:hidden}
+.bar .pri:not(:disabled)::after{content:'';position:absolute;top:0;left:-80%;width:50%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-20deg);animation:shine 2.6s ease-in-out infinite}
+.bar .link b{animation:qtyPop .3s ease}
+.card.ok,.card.warn{animation:slideDown .35s cubic-bezier(.34,1.3,.64,1) both}
+.done{animation:popIn .4s cubic-bezier(.34,1.56,.64,1) both}
+.done path{stroke-dashoffset:40;animation:draw .45s .2s ease forwards}
+@keyframes popIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+@keyframes imgIn{from{opacity:0;transform:scale(1.12)}to{opacity:1;transform:scale(1)}}
+@keyframes ring{from{opacity:.7;transform:scale(1)}to{opacity:0;transform:scale(1.55)}}
+@keyframes qtyPop{0%{transform:scale(.6)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
+@keyframes iconBounce{0%{transform:translateY(0)}40%{transform:translateY(-4px) scale(1.15)}100%{transform:translateY(0)}}
+@keyframes shine{0%,55%{left:-80%}85%,100%{left:130%}}
+@keyframes slideDown{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+</style>
 </head>
 <body>
 <header><div>
@@ -298,6 +327,7 @@ async function placeOrder(){
     const id=await call('place_order',{p_table:table,p_code:code,p_items:Object.entries(cart).map(([k,l])=>({id:k,qty:l.qty,note:l.note,up:!!l.up}))});
     cart={};msg=`Order #${Number(id)} bhej diya. Staff confirm `;
     $('toast').innerHTML='<div class="done"><svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#2E7D32"/><path d="M16 29l8 8 16-17" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>Order bhej diya</div>';
+    for(let i=0;i<16;i++){const d=document.createElement('span');d.style.cssText=`position:fixed;left:50%;top:46%;width:9px;height:9px;border-radius:${i%2?'50%':'2px'};background:${['#E65100','#2E7D32','#F9A825','#6D4C41'][i%4]};z-index:6;pointer-events:none`;$('toast').appendChild(d);const a=i/16*Math.PI*2,dist=90+Math.random()*70;d.animate([{transform:'translate(0,0) rotate(0)',opacity:1},{transform:`translate(${Math.cos(a)*dist}px,${Math.sin(a)*dist+50}px) rotate(${Math.random()*360}deg)`,opacity:0}],{duration:950,easing:'cubic-bezier(.2,.8,.4,1)'}).onfinish=()=>d.remove()}
     setTimeout(()=>$('toast').innerHTML='',1800);
   }catch(e){msg=esc(e.message)}
   sending=false;await pull();render();
@@ -398,7 +428,7 @@ document.addEventListener('click',e=>{
  ],{duration:780,easing:'cubic-bezier(.45,-0.05,.25,1)'});
  anim.onfinish=()=>{
   fly.remove();
-  cart.animate([{transform:'scale(1)'},{transform:'scale(1.22) rotate(-6deg)'},{transform:'scale(.94)'},{transform:'scale(1)'}],{duration:380,easing:'ease-out'});
+  const cnt=document.querySelector('#count');if(cnt){cnt.classList.remove('pop');void cnt.offsetWidth;cnt.classList.add('pop')} cart.animate([{transform:'scale(1)'},{transform:'scale(1.22) rotate(-6deg)'},{transform:'scale(.94)'},{transform:'scale(1)'}],{duration:380,easing:'ease-out'});
  };
 });
 </script></body>

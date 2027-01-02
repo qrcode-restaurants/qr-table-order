@@ -228,6 +228,7 @@ function customer(s){
     if(ups.length&&Object.keys(cart).some(id=>['Fast food','Snacks'].includes(item(id).cat)))
       h+=`<div class="card up"><b>Add these too?</b>${ups.map(id=>`<div class="row between" style="margin-top:16px"><span>${item(id).name}, ${rs(item(id).price)}</span>${btn('upsell',id,'Add')}</div>`).join('')}</div>`;
   }
+  if(MENU.length&&!window._settled){window._settled=setTimeout(()=>document.documentElement.classList.add('settled'),900)}
   const x=document.querySelector('.cats')?.scrollLeft||0;
   $('app').innerHTML=h;
   document.querySelector('.cats').scrollLeft=x;
@@ -516,6 +517,6 @@ main{padding:0 14px}
 .bar .sum .pri{height:50px;min-height:50px;padding:12px 18px;border-radius:14px}
 body{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 </style>
-<style>html.busy .dish,html.busy .pic img,html.busy .badge{animation:none!important}</style>
+<style>html.busy .dish,html.busy .pic img,html.busy .badge,html.settled .dish,html.settled .pic img,html.settled .badge,html.settled .bar,html.settled .step,html.settled .logo{animation:none!important}.bar .sum{padding-left:4px}.bar .link{text-align:left}</style>
 </body>
 </html>

@@ -263,9 +263,10 @@ function kitchen(s){
 const hhmm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 function login(){
   $('app').innerHTML=`<div class="card" style="margin-top:32px"><h2>Staff login</h2>${loginErr?`<p class="danger" role="alert">${loginErr}</p>`:''}
-  <label>Email<input class="field" id="em" type="email" autocomplete="username"></label>
-  <label>Password<input class="field" id="pw" type="password" autocomplete="current-password"></label>
-  ${btn('login','','Login','pri')}</div>`;
+  <label>Username<input class="field" id="em" type="text" autocomplete="username" value="admin1"></label>
+  <label>Password<input class="field" id="pw" type="password" autocomplete="current-password" value="admin1"></label>
+  ${btn('login','','Login','pri')}
+  <div style="margin-top:12px">${btn('adminlogin','','Admin login','pri')}</div></div>`;
   $('bar').innerHTML='';
 }
 
@@ -339,8 +340,9 @@ document.addEventListener('click',async e=>{
   const wasArmed=arm;arm=null;
   if(a==='gocart'){$('cart')?.scrollIntoView({behavior:'smooth'});return}
   if(a==='wa'){whatsapp();return}
-  if(a==='login'){
-    const email=$('em').value.trim(),password=$('pw').value;
+  if(a==='login'||a==='adminlogin'){
+    let email=a==='adminlogin'?'admin':$('em').value.trim();const password=a==='adminlogin'?'admin1':$('pw').value;
+    if(email==='admin')email='admin@qr-table-order.local';
     b.disabled=true;
     const {error}=await db.auth.signInWithPassword({email,password});
     staff=!error&&(await db.rpc('is_staff')).data===true;
